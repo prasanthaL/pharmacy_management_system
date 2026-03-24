@@ -8,7 +8,11 @@ type Supplier = { id: string; name: string };
 type Stock = {
   id: string; barcode: string | null; productCode: string | null;
   quantity: number; purchaseDate: Date; expireDate: Date | null;
-  creditSale: boolean; item: Item; supplier: Supplier | null;
+  creditSale: boolean;
+  dueDate: Date | null;
+  dueAmount: number;
+  item: Item;
+  supplier: Supplier | null;
   unitsPerBox?: number;
   unitsPerStrip?: number;
 };
@@ -25,6 +29,7 @@ export default function StockClient({
   const [search, setSearch] = useState("");
   const [showModal, setShowModal] = useState(false);
   const [editItem, setEditItem] = useState<Stock | null>(null);
+  const [isCredit, setIsCredit] = useState(false);
   const [error, setError] = useState("");
   const [page, setPage] = useState(1);
   const [isPending, startTransition] = useTransition();
@@ -79,7 +84,7 @@ export default function StockClient({
     <div>
       <div className="page-header">
         <h1 className="page-title">Stock</h1>
-        <button className="btn btn-primary" onClick={() => { setEditItem(null); setError(""); setShowModal(true); }}>
+        <button className="btn btn-primary" onClick={() => { setEditItem(null); setIsCredit(false); setError(""); setShowModal(true); }}>
           <span>+</span> Add Stock
         </button>
       </div>
@@ -157,7 +162,12 @@ export default function StockClient({
                       </td>
                       <td style={{ textAlign: "right" }}>
                         <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
-                          <button className="btn btn-sm btn-outline btn-icon" onClick={() => { setEditItem(s); setError(""); setShowModal(true); }}>✏️</button>
+                          <button className="btn btn-sm btn-outline btn-icon" onClick={() => { 
+                            setEditItem(s); 
+                            setIsCredit(s.creditSale);
+                            setError(""); 
+                            setShowModal(true); 
+                          }}>✏️</button>
                           <button className="btn btn-sm btn-danger btn-icon" onClick={() => handleDelete(s.id)}>🗑️</button>
                         </div>
                       </td>
@@ -256,12 +266,32 @@ export default function StockClient({
                     <input className="form-input" type="date" name="expireDate"
                       defaultValue={editItem?.expireDate ? new Date(editItem.expireDate).toISOString().split("T")[0] : ""} />
                   </div>
-                  <div className="form-group" style={{ gridColumn: "span 2" }}>
+                   <div className="form-group" style={{ gridColumn: "span 2" }}>
                     <label className="form-label" style={{ flexDirection: "row", alignItems: "center", gap: 8, display: "flex" }}>
-                      <input type="checkbox" name="creditSale" value="true" defaultChecked={editItem?.creditSale} />
-                      Credit Sale
+                      <input 
+                        type="checkbox" 
+                        name="creditSale" 
+                        value="true" 
+                        checked={isCredit}
+                        onChange={(e) => setIsCredit(e.target.checked)}
+                      />
+                      Credit Purchase
                     </label>
                   </div>
+                  {isCredit && (
+                    <>
+                      <div className="form-group">
+                        <label className="form-label">Due Date</label>
+                        <input className="form-input" type="date" name="dueDate" 
+                          defaultValue={editItem?.dueDate ? new Date(editItem.dueDate).toISOString().split("T")[0] : ""} />
+                      </div>
+                      <div className="form-group">
+                        <label className="form-label">Due Amount</label>
+                        <input className="form-input" type="number" step="0.01" name="dueAmount" 
+                          defaultValue={editItem?.dueAmount || 0} />
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
               <div className="modal-footer">

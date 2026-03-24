@@ -7,6 +7,7 @@ type Payment = {
   customer: string;
   saleDate: string;
   dueAmount: number;
+  dueDate: string | null;
   status: string;
   invoiceNo: string;
 };
@@ -50,6 +51,7 @@ export default function PendingPaymentsClient({ payments }: { payments: Payment[
               <th>SALE DATE</th>
               <th>DUE AMOUNT</th>
               <th>DUE DATE</th>
+              <th>STATUS</th>
             </tr>
           </thead>
           <tbody>
@@ -66,6 +68,9 @@ export default function PendingPaymentsClient({ payments }: { payments: Payment[
                   <td>{new Date(p.saleDate).toLocaleDateString()}</td>
                   <td>
                     <span style={{ fontWeight: 600, color: "#ef4444" }}>Rs. {p.dueAmount.toFixed(2)}</span>
+                  </td>
+                  <td>
+                    {p.dueDate ? new Date(p.dueDate).toLocaleDateString() : "—"}
                   </td>
                   <td>
                     <span className={`badge ${p.status === "PARTIAL" ? "badge-warning" : "badge-danger"}`}>

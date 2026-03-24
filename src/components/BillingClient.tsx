@@ -47,6 +47,7 @@ export default function BillingClient({
   const [showQtyModal, setShowQtyModal] = useState(false);
   const [pendingItem, setPendingItem] = useState<StockItem | null>(null);
   const [modalQty, setModalQty] = useState({ boxes: 0, strips: 0, tablets: 0 });
+  const [dueDate, setDueDate] = useState<string>("");
   const inputRef = useRef<HTMLInputElement>(null);
 
   const totalAmount = cart.reduce((s, i) => s + i.total, 0);
@@ -166,7 +167,8 @@ export default function BillingClient({
         customerId || null,
         discount,
         paidAmount,
-        ""
+        "",
+        dueDate || undefined
       );
       setResult(res);
       if (res.success) {
@@ -407,6 +409,21 @@ export default function BillingClient({
                 ))}
               </div>
             </div>
+            
+            {/* Due Date (only for Credit) */}
+            {paymentMethod === "CREDIT" && (
+              <div style={{ marginTop: 8 }}>
+                <label style={{ fontSize: 12, fontWeight: 500, color: "#64748b", display: "block", marginBottom: 4 }}>Due Date</label>
+                <input
+                  type="date"
+                  value={dueDate}
+                  onChange={(e) => setDueDate(e.target.value)}
+                  className="form-input"
+                  min={new Date().toISOString().split("T")[0]}
+                  style={{ fontSize: 13, height: 38 }}
+                />
+              </div>
+            )}
 
             {/* Result feedback */}
             {result?.success && (

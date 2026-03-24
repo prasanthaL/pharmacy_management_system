@@ -6,11 +6,12 @@ export default async function PendingSalesPaymentPage() {
 
   return (
     <PendingPaymentsClient
-      payments={payments.map((p: { id: string; customer: { name: string } | null; createdAt: Date; netAmount: number; paidAmount: number; status: string; invoiceNo: string }) => ({
+      payments={payments.map((p: any) => ({
         id: p.id,
         customer: p.customer?.name || "Walk-in",
         saleDate: p.createdAt.toISOString(),
-        dueAmount: p.netAmount - p.paidAmount,
+        dueAmount: p.dueAmount,
+        dueDate: p.dueDate ? p.dueDate.toISOString() : null,
         status: p.status,
         invoiceNo: p.invoiceNo,
       }))}

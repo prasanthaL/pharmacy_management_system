@@ -99,6 +99,8 @@ model Stock {
   purchaseDate  DateTime @default(now())
   expireDate    DateTime?
   creditSale    Boolean  @default(false)
+  dueDate       DateTime?
+  dueAmount     Float    @default(0)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
@@ -132,6 +134,8 @@ model Sale {
   netAmount   Float
   paidAmount  Float       @default(0)
   status      SaleStatus  @default(PAID)
+  dueDate     DateTime?
+  dueAmount   Float       @default(0)
   notes       String?
   createdAt   DateTime    @default(now())
   updatedAt   DateTime    @updatedAt

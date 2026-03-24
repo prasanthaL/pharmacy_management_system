@@ -18,6 +18,8 @@ type Sale = {
   netAmount: number;
   paidAmount: number;
   status: string;
+  dueAmount: number;
+  dueDate: any;
   createdAt: Date;
   customer: { name: string } | null;
   saleItems: SaleItem[];
@@ -131,6 +133,18 @@ export default function SalesHistoryClient({ initialSales }: { initialSales: any
                     <div style={{ fontSize: 12, color: "#64748b", textTransform: "uppercase" }}>Date</div>
                     <div style={{ fontWeight: 600 }}>{formatDate(selectedSale.createdAt)}</div>
                 </div>
+                {selectedSale.dueDate && (
+                  <div>
+                    <div style={{ fontSize: 12, color: "#ef4444", textTransform: "uppercase" }}>Due Date</div>
+                    <div style={{ fontWeight: 600, color: "#ef4444" }}>{new Date(selectedSale.dueDate).toLocaleDateString("en-GB")}</div>
+                  </div>
+                )}
+                {selectedSale.dueAmount > 0 && (
+                  <div>
+                    <div style={{ fontSize: 12, color: "#ef4444", textTransform: "uppercase" }}>Due Amount</div>
+                    <div style={{ fontWeight: 600, color: "#ef4444" }}>LKR {selectedSale.dueAmount.toFixed(2)}</div>
+                  </div>
+                )}
               </div>
 
               <div style={{ border: "1px solid #e2e8f0", borderRadius: 8, overflow: "hidden" }}>

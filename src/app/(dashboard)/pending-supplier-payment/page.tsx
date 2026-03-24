@@ -24,23 +24,29 @@ export default async function PendingSupplierPaymentPage() {
               <th>SUPPLIER</th>
               <th>ITEM</th>
               <th>PURCHASE DATE</th>
-              <th>QUANTITY</th>
+              <th>DUE AMOUNT</th>
+              <th>DUE DATE</th>
             </tr>
           </thead>
           <tbody>
             {stocks.length === 0 ? (
               <tr>
-                <td colSpan={4} style={{ textAlign: "center", color: "#94a3b8", padding: 40 }}>
+                <td colSpan={6} style={{ textAlign: "center", color: "#94a3b8", padding: 40 }}>
                   No pending supplier payments found
                 </td>
               </tr>
             ) : (
-              stocks.map((s: { id: string; supplier: { name: string } | null; item: { name: string } | null; purchaseDate: Date; quantity: number }) => (
+              stocks.map((s: any) => (
                 <tr key={s.id}>
                   <td style={{ fontWeight: 500 }}>{s.supplier?.name || "—"}</td>
                   <td>{s.item?.name || "—"}</td>
                   <td>{new Date(s.purchaseDate).toLocaleDateString()}</td>
-                  <td>{s.quantity}</td>
+                  <td>
+                    <span style={{ fontWeight: 600, color: "#ef4444" }}>LKR {s.dueAmount.toFixed(2)}</span>
+                  </td>
+                  <td>
+                    {s.dueDate ? new Date(s.dueDate).toLocaleDateString() : "—"}
+                  </td>
                 </tr>
               ))
             )}

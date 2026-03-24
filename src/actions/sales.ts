@@ -16,7 +16,8 @@ export async function createSale(
   customerId: string | null,
   discount: number,
   paidAmount: number,
-  notes: string
+  notes: string,
+  dueDate?: string
 ) {
   const tenantId = await getTenantId();
 
@@ -34,7 +35,8 @@ export async function createSale(
       // 1. Generate Invoice Number inside transaction
       const count = await tx.sale.count({ where: { tenantId } });
       const currentInvoiceNo = `INV-${String(count + 1).padStart(5, "0")}`;
-
+      const dueAmount = netAmount - paidAmount;
+ 
       // 2. Create Sale
       await tx.sale.create({
         data: {
@@ -43,6 +45,8 @@ export async function createSale(
           discount,
           netAmount,
           paidAmount,
+          dueAmount: Math.max(0, dueAmount),
+          dueDate: dueDate ? new Date(dueDate) : null,
           status: status as any,
           notes,
           tenantId,

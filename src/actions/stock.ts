@@ -35,6 +35,8 @@ export async function createStock(formData: FormData) {
   const purchaseDate = formData.get("purchaseDate") as string;
   const expireDate = formData.get("expireDate") as string;
   const creditSale = formData.get("creditSale") === "true";
+  const dueDate = formData.get("dueDate") as string;
+  const dueAmount = parseFloat(formData.get("dueAmount") as string) || 0;
 
   if (!itemId) return { error: "Item is required" };
   
@@ -56,6 +58,8 @@ export async function createStock(formData: FormData) {
         purchaseDate: purchaseDate ? new Date(purchaseDate) : new Date(),
         expireDate: expireDate ? new Date(expireDate) : undefined,
         creditSale,
+        dueDate: dueDate ? new Date(dueDate) : null,
+        dueAmount: creditSale ? (dueAmount || totalQuantity * (item.purchasePrice || 0)) : 0,
         tenantId,
       },
     });
@@ -82,6 +86,8 @@ export async function updateStock(id: string, formData: FormData) {
   const barcode = (formData.get("barcode") as string)?.trim();
   const productCode = (formData.get("productCode") as string)?.trim();
   const creditSale = formData.get("creditSale") === "true";
+  const dueDate = formData.get("dueDate") as string;
+  const dueAmount = parseFloat(formData.get("dueAmount") as string) || 0;
 
   try {
     await db.stock.updateMany({
@@ -92,6 +98,8 @@ export async function updateStock(id: string, formData: FormData) {
         productCode: productCode || undefined,
         expireDate: expireDate ? new Date(expireDate) : undefined,
         creditSale,
+        dueDate: dueDate ? new Date(dueDate) : null,
+        dueAmount: creditSale ? (dueAmount || totalQuantity * (stock.item.purchasePrice || 0)) : 0,
       },
     });
     revalidatePath("/inventory/stock");
