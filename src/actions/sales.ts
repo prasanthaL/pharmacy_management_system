@@ -9,6 +9,7 @@ type SaleItemInput = {
   quantity: number;
   unitPrice: number;
   total: number;
+  stockId?: string;
 };
 
 export async function createSale(
@@ -26,17 +27,13 @@ export async function createSale(
   const status =
     paidAmount >= netAmount ? "PAID" : paidAmount > 0 ? "PARTIAL" : "CREDIT";
 
-  // Generate invoice number
-  const count = await db.sale.count({ where: { tenantId } });
-  const invoiceNo = `INV-${String(count + 1).padStart(5, "0")}`;
-
   try {
     const invoiceNo = await db.$transaction(async (tx) => {
       // 1. Generate Invoice Number inside transaction
       const count = await tx.sale.count({ where: { tenantId } });
       const currentInvoiceNo = `INV-${String(count + 1).padStart(5, "0")}`;
       const dueAmount = netAmount - paidAmount;
- 
+
       // 2. Create Sale
       await tx.sale.create({
         data: {
@@ -62,7 +59,7 @@ export async function createSale(
         },
       });
 
-      // 3. Deduct Stock (FEFO)
+      // 3. Deduct Stock (FEFO but prefer selected batch)
       for (const saleItem of items) {
         let remainingToDeduct = saleItem.quantity;
 
@@ -74,10 +71,22 @@ export async function createSale(
           ],
         });
 
+        // Reorder to put the selected stockId first if it exists
+        if (saleItem.stockId) {
+            const selectedIdx = stocks.findIndex(s => s.id === saleItem.stockId);
+            if (selectedIdx > -1) {
+                const [selected] = stocks.splice(selectedIdx, 1);
+                stocks.unshift(selected);
+            }
+        }
+
+        console.log(`[DEDUCT] ItemID: ${saleItem.itemId}, Need: ${remainingToDeduct}, Found ${stocks.length} batches`);
+
         for (const stock of stocks) {
           if (remainingToDeduct <= 0) break;
           const amountToTake = Math.min(stock.quantity, remainingToDeduct);
 
+          console.log(`[BATCH] ID: ${stock.id}, Current: ${stock.quantity}, Taking: ${amountToTake}`);
           await tx.stock.update({
             where: { id: stock.id },
             data: { quantity: { decrement: amountToTake } }
@@ -87,8 +96,8 @@ export async function createSale(
         }
 
         if (remainingToDeduct > 0) {
-          // Optional: Handle case where stock is insufficient but allowed to sell (overselling)
-          // For now, we allow it to complete but you might want to throw error here.
+          console.error(`[ERROR] Insufficient stock for ItemID: ${saleItem.itemId}. Remaining: ${remainingToDeduct}`);
+          throw new Error(`Insufficient stock for one or more items.`);
         }
       }
 

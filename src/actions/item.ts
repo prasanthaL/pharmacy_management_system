@@ -27,6 +27,7 @@ export async function createItem(formData: FormData) {
   const unitsPerBox = parseInt(formData.get("unitsPerBox") as string) || 1;
   const unitsPerStrip = parseInt(formData.get("unitsPerStrip") as string) || 1;
   const minStock = parseInt(formData.get("minStock") as string) || 10;
+  const itemType = (formData.get("itemType") as string) || "TABLET";
   const categoryId = formData.get("categoryId") as string;
 
   if (!name || !categoryId) return { error: "Name and category are required" };
@@ -37,7 +38,7 @@ export async function createItem(formData: FormData) {
 
   try {
     await db.item.create({
-      data: { name, brand, dosage, description, purchasePrice, unitPrice, unitsPerBox, unitsPerStrip, minStock, categoryId, tenantId },
+      data: { name, brand, dosage, description, purchasePrice, unitPrice, unitsPerBox, unitsPerStrip, minStock, itemType, categoryId, tenantId },
     });
     revalidatePath("/inventory/items");
     return { success: true };
@@ -57,6 +58,7 @@ export async function updateItem(id: string, formData: FormData) {
   const unitsPerBox = parseInt(formData.get("unitsPerBox") as string) || 1;
   const unitsPerStrip = parseInt(formData.get("unitsPerStrip") as string) || 1;
   const minStock = parseInt(formData.get("minStock") as string) || 10;
+  const itemType = (formData.get("itemType") as string) || "TABLET";
   const categoryId = formData.get("categoryId") as string;
 
   if (!name || !categoryId) return { error: "Name and category are required" };
@@ -64,7 +66,7 @@ export async function updateItem(id: string, formData: FormData) {
   try {
     await db.item.updateMany({
       where: { id, tenantId },
-      data: { name, brand, dosage, description, purchasePrice, unitPrice, unitsPerBox, unitsPerStrip, minStock, categoryId },
+      data: { name, brand, dosage, description, purchasePrice, unitPrice, unitsPerBox, unitsPerStrip, minStock, itemType, categoryId },
     });
     revalidatePath("/inventory/items");
     return { success: true };

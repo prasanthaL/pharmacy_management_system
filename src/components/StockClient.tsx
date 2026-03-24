@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { createStock, updateStock, deleteStock } from "@/actions/stock";
 
-type Item = { id: string; name: string; unitsPerBox: number; unitsPerStrip: number };
+type Item = { id: string; name: string; unitsPerBox: number; unitsPerStrip: number; itemType: string | null };
 type Supplier = { id: string; name: string };
 type Stock = {
   id: string; barcode: string | null; productCode: string | null;
@@ -32,6 +32,7 @@ export default function StockClient({
   const [isCredit, setIsCredit] = useState(false);
   const [error, setError] = useState("");
   const [page, setPage] = useState(1);
+  const [selectedItemId, setSelectedItemId] = useState("");
   const [isPending, startTransition] = useTransition();
   const rowsPerPage = 5;
 
@@ -46,7 +47,12 @@ export default function StockClient({
   const formatDate = (d: Date | null) =>
     d ? new Date(d).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : "-";
 
-  const formatQuantity = (total: number, perBox: number, perStrip: number) => {
+  const formatQuantity = (total: number, perBox: number, perStrip: number, type?: string | null) => {
+    if (type && type !== "TABLET") {
+      const label = type === "SYRUP" ? "Bottle" : type === "INJECTION" ? "Vial" : type === "OINTMENT" ? "Tube" : "Unit";
+      return `${total} ${label}${total !== 1 ? "s" : ""}`;
+    }
+
     const boxes = Math.floor(total / perBox);
     const leftAfterBoxes = total % perBox;
     const strips = Math.floor(leftAfterBoxes / perStrip);
@@ -84,7 +90,7 @@ export default function StockClient({
     <div>
       <div className="page-header">
         <h1 className="page-title">Stock</h1>
-        <button className="btn btn-primary" onClick={() => { setEditItem(null); setIsCredit(false); setError(""); setShowModal(true); }}>
+        <button className="btn btn-primary" onClick={() => { setEditItem(null); setSelectedItemId(""); setIsCredit(false); setError(""); setShowModal(true); }}>
           <span>+</span> Add Stock
         </button>
       </div>
@@ -146,7 +152,7 @@ export default function StockClient({
                       <td>{s.productCode || "-"}</td>
                       <td>
                         <span className={`badge ${s.quantity <= 10 ? "badge-danger" : "badge-success"}`}>
-                          {formatQuantity(s.quantity, s.item.unitsPerBox, s.item.unitsPerStrip)}
+                          {formatQuantity(s.quantity, s.item.unitsPerBox, s.item.unitsPerStrip, s.item.itemType)}
                         </span>
                       </td>
                       <td>{formatDate(s.purchaseDate)}</td>
@@ -164,6 +170,7 @@ export default function StockClient({
                         <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
                           <button className="btn btn-sm btn-outline btn-icon" onClick={() => { 
                             setEditItem(s); 
+                            setSelectedItemId(s.item.id);
                             setIsCredit(s.creditSale);
                             setError(""); 
                             setShowModal(true); 
@@ -216,7 +223,13 @@ export default function StockClient({
                   {!editItem && (
                     <div className="form-group" style={{ gridColumn: "span 2" }}>
                       <label className="form-label">Item *</label>
-                      <select className="form-input form-select" name="itemId" required>
+                      <select 
+                        className="form-input form-select" 
+                        name="itemId" 
+                        required 
+                        value={selectedItemId}
+                        onChange={(e) => setSelectedItemId(e.target.value)}
+                      >
                         <option value="">Select Item</option>
                         {items.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
                       </select>
@@ -230,23 +243,39 @@ export default function StockClient({
                     </select>
                   </div>
                   <div className="form-group" style={{ gridColumn: "span 2" }}>
-                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 12 }}>
-                        <div className="form-group">
+                    {(() => {
+                      const itm = editItem?.item || items.find(i => i.id === selectedItemId);
+                      if (itm && itm.itemType !== "TABLET") {
+                        const qLbl = itm.itemType === "SYRUP" ? "Bottles" : itm.itemType === "INJECTION" ? "Vials" : itm.itemType === "OINTMENT" ? "Tubes" : "Units";
+                        return (
+                          <div className="form-group">
+                            <label className="form-label">Quantity ({qLbl})</label>
+                            <input className="form-input" type="number" name="tablets" defaultValue={editItem?.quantity || 0} min={0} />
+                            <input type="hidden" name="boxes" value="0" />
+                            <input type="hidden" name="strips" value="0" />
+                          </div>
+                        );
+                      }
+                      return (
+                        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 12 }}>
+                          <div className="form-group">
                             <label className="form-label">Boxes</label>
                             <input className="form-input" type="number" name="boxes" 
-                                defaultValue={editItem ? Math.floor(editItem.quantity / editItem.item.unitsPerBox) : 0} min={0} />
-                        </div>
-                        <div className="form-group">
+                              defaultValue={editItem ? Math.floor(editItem.quantity / editItem.item.unitsPerBox) : 0} min={0} />
+                          </div>
+                          <div className="form-group">
                             <label className="form-label">Strips</label>
                             <input className="form-input" type="number" name="strips" 
-                                defaultValue={editItem ? Math.floor((editItem.quantity % editItem.item.unitsPerBox) / editItem.item.unitsPerStrip) : 0} min={0} />
-                        </div>
-                        <div className="form-group">
+                              defaultValue={editItem ? Math.floor((editItem.quantity % editItem.item.unitsPerBox) / editItem.item.unitsPerStrip) : 0} min={0} />
+                          </div>
+                          <div className="form-group">
                             <label className="form-label">Tablets</label>
                             <input className="form-input" type="number" name="tablets" 
-                                defaultValue={editItem ? editItem.quantity % editItem.item.unitsPerStrip : 0} min={0} />
+                              defaultValue={editItem ? editItem.quantity % editItem.item.unitsPerStrip : 0} min={0} />
+                          </div>
                         </div>
-                    </div>
+                      );
+                    })()}
                   </div>
                   <div className="form-group">
                     <label className="form-label">Barcode</label>

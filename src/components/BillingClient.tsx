@@ -2,7 +2,9 @@
 
 import { useState, useRef } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { createSale } from "@/actions/sales";
+import { createCustomer } from "@/actions/customer";
 
 type StockItem = {
   itemId: string;
@@ -14,6 +16,8 @@ type StockItem = {
   availableQty: number;
   unitsPerBox: number;
   unitsPerStrip: number;
+  stockId: string;
+  itemType: string;
 };
 
 type Customer = { id: string; name: string; phone: string };
@@ -27,6 +31,8 @@ type CartItem = {
   availableQty: number;
   unitsPerBox: number;
   unitsPerStrip: number;
+  stockId: string;
+  itemType: string;
 };
 
 export default function BillingClient({
@@ -36,6 +42,8 @@ export default function BillingClient({
   stockItems: StockItem[];
   customers: Customer[];
 }) {
+  const router = useRouter();
+  const [localCustomers, setLocalCustomers] = useState<Customer[]>(customers);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState<StockItem[]>([]);
@@ -45,6 +53,9 @@ export default function BillingClient({
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<{ success?: boolean; invoiceNo?: string; error?: string } | null>(null);
   const [showQtyModal, setShowQtyModal] = useState(false);
+  const [showCustomerModal, setShowCustomerModal] = useState(false);
+  const [customerName, setCustomerName] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
   const [pendingItem, setPendingItem] = useState<StockItem | null>(null);
   const [modalQty, setModalQty] = useState({ boxes: 0, strips: 0, tablets: 0 });
   const [dueDate, setDueDate] = useState<string>("");
@@ -75,64 +86,66 @@ export default function BillingClient({
     // AUTO-POPUP IF PERFECT BARCODE MATCH (for scanners)
     const perfectBarcodeMatch = unique.find(s => s.barcode?.toLowerCase() === lower);
     if (perfectBarcodeMatch && perfectBarcodeMatch.availableQty > 0) {
-        openQtyModal(perfectBarcodeMatch);
-        return;
+      openQtyModal(perfectBarcodeMatch);
+      return;
     }
 
     setSuggestions(unique.slice(0, 10));
   }
 
   function openQtyModal(item: StockItem) {
-      if (item.availableQty <= 0) {
-          alert("This item/batch is out of stock!");
-          return;
-      }
-      setPendingItem(item);
-      setModalQty({ boxes: 0, strips: 0, tablets: 0 });
-      setShowQtyModal(true);
-      setSuggestions([]);
-      setQuery("");
+    if (item.availableQty <= 0) {
+      alert("This item/batch is out of stock!");
+      return;
+    }
+    setPendingItem(item);
+    setModalQty({ boxes: 0, strips: 0, tablets: 0 });
+    setShowQtyModal(true);
+    setSuggestions([]);
+    setQuery("");
   }
 
   function confirmModalAdd() {
-      if (!pendingItem) return;
-      const totalUnits = (modalQty.boxes * pendingItem.unitsPerBox) + (modalQty.strips * pendingItem.unitsPerStrip) + modalQty.tablets;
-      
-      if (totalUnits <= 0) return;
-      
-      const existingInCart = cart.find(c => c.itemId === pendingItem.itemId);
-      const cartQty = existingInCart?.qty || 0;
+    if (!pendingItem) return;
+    const totalUnits = (modalQty.boxes * pendingItem.unitsPerBox) + (modalQty.strips * pendingItem.unitsPerStrip) + modalQty.tablets;
 
-      if ((cartQty + totalUnits) > pendingItem.availableQty) {
-          alert(`Not enough stock! You have ${pendingItem.availableQty} units available.`);
-          return;
+    if (totalUnits <= 0) return;
+
+    const existingInCart = cart.find(c => c.itemId === pendingItem.itemId);
+    const cartQty = existingInCart?.qty || 0;
+
+    if ((cartQty + totalUnits) > pendingItem.availableQty) {
+      alert(`Not enough stock! You have ${pendingItem.availableQty} units available.`);
+      return;
+    }
+
+    setCart((prev) => {
+      const existing = prev.find((c) => c.itemId === pendingItem.itemId);
+      if (existing) {
+        const newQty = existing.qty + totalUnits;
+        return prev.map((c) =>
+          c.itemId === pendingItem.itemId
+            ? { ...c, qty: newQty, total: newQty * c.unitPrice }
+            : c
+        );
       }
+      return [...prev, {
+        itemId: pendingItem.itemId,
+        name: pendingItem.name,
+        qty: totalUnits,
+        unitPrice: pendingItem.unitPrice,
+        total: totalUnits * pendingItem.unitPrice,
+        availableQty: pendingItem.availableQty,
+        unitsPerBox: pendingItem.unitsPerBox,
+        unitsPerStrip: pendingItem.unitsPerStrip,
+        stockId: pendingItem.stockId,
+        itemType: pendingItem.itemType
+      }];
+    });
 
-      setCart((prev) => {
-          const existing = prev.find((c) => c.itemId === pendingItem.itemId);
-          if (existing) {
-              const newQty = existing.qty + totalUnits;
-              return prev.map((c) =>
-                  c.itemId === pendingItem.itemId
-                      ? { ...c, qty: newQty, total: newQty * c.unitPrice }
-                      : c
-              );
-          }
-          return [...prev, { 
-              itemId: pendingItem.itemId, 
-              name: pendingItem.name, 
-              qty: totalUnits, 
-              unitPrice: pendingItem.unitPrice, 
-              total: totalUnits * pendingItem.unitPrice,
-              availableQty: pendingItem.availableQty,
-              unitsPerBox: pendingItem.unitsPerBox,
-              unitsPerStrip: pendingItem.unitsPerStrip
-          }];
-      });
-
-      setShowQtyModal(false);
-      setPendingItem(null);
-      inputRef.current?.focus();
+    setShowQtyModal(false);
+    setPendingItem(null);
+    inputRef.current?.focus();
   }
 
   function addToCart(item: StockItem) {
@@ -143,9 +156,9 @@ export default function BillingClient({
     setCart((prev) =>
       prev.map((c) => {
         if (c.itemId === itemId) {
-            const newQty = Math.max(0, Math.min(qty, c.availableQty));
-            if (qty > c.availableQty) alert("Maximum available stock reached (" + c.availableQty + ")");
-            return { ...c, qty: newQty, total: newQty * c.unitPrice };
+          const newQty = Math.max(0, Math.min(qty, c.availableQty));
+          if (qty > c.availableQty) alert("Maximum available stock reached (" + c.availableQty + ")");
+          return { ...c, qty: newQty, total: newQty * c.unitPrice };
         }
         return c;
       }).filter(c => c.qty > 0)
@@ -163,7 +176,13 @@ export default function BillingClient({
     try {
       const paidAmount = paymentMethod === "CREDIT" ? 0 : netAmount;
       const res = await createSale(
-        cart.map((c) => ({ itemId: c.itemId, quantity: c.qty, unitPrice: c.unitPrice, total: c.total })),
+        cart.map((c) => ({
+          itemId: c.itemId,
+          quantity: c.qty,
+          unitPrice: c.unitPrice,
+          total: c.total,
+          stockId: c.stockId
+        })),
         customerId || null,
         discount,
         paidAmount,
@@ -176,13 +195,40 @@ export default function BillingClient({
         setDiscount(0);
         setCustomerId("");
         setPaymentMethod("CASH");
+        router.refresh();
       }
     } finally {
       setLoading(false);
     }
   }
 
-  const formatQuantity = (total: number, perBox: number, perStrip: number) => {
+  async function handleQuickAddCustomer() {
+    if (!customerName.trim()) return;
+    setLoading(true);
+    const formData = new FormData();
+    formData.append("name", customerName);
+    formData.append("phone", customerPhone);
+
+    const res = await createCustomer(formData);
+    if (res.success && res.customer) {
+      const newCust = { id: res.customer.id, name: res.customer.name, phone: res.customer.phone || "" };
+      setLocalCustomers([...localCustomers, newCust]);
+      setCustomerId(res.customer.id);
+      setShowCustomerModal(false);
+      setCustomerName("");
+      setCustomerPhone("");
+    } else if (res.error) {
+      alert(res.error);
+    }
+    setLoading(false);
+  }
+
+  const formatQuantity = (total: number, perBox: number, perStrip: number, type?: string) => {
+    if (type && type !== "TABLET") {
+      const label = type === "SYRUP" ? "Bottle" : type === "INJECTION" ? "Vial" : type === "OINTMENT" ? "Tube" : "Unit";
+      return `${total} ${label}${total !== 1 ? "s" : ""}`;
+    }
+
     const boxes = Math.floor(total / perBox);
     const leftAfterBoxes = total % perBox;
     const strips = Math.floor(leftAfterBoxes / perStrip);
@@ -192,7 +238,7 @@ export default function BillingClient({
     if (boxes > 0) parts.push(`${boxes} Box${boxes > 1 ? "es" : ""}`);
     if (strips > 0) parts.push(`${strips} Strip${strips > 1 ? "s" : ""}`);
     if (tablets > 0) parts.push(`${tablets} Tab${tablets > 1 ? "s" : ""}`);
-    
+
     return parts.length > 0 ? parts.join(", ") : "0 Tabs";
   };
 
@@ -308,17 +354,18 @@ export default function BillingClient({
                       <td style={{ padding: "12px 16px", textAlign: "center" }}>
                         <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10 }}>
                           <span style={{ fontSize: 13, fontWeight: 600, color: "var(--primary)" }}>
-                            {formatQuantity(item.qty, item.unitsPerBox, item.unitsPerStrip)}
+                            {formatQuantity(item.qty, item.unitsPerBox, item.unitsPerStrip, item.itemType)}
                           </span>
                           <button
                             onClick={() => openQtyModal({
-                                itemId: item.itemId, name: item.name, brand: "", unitPrice: item.unitPrice,
-                                barcode: "", productCode: "", availableQty: item.availableQty,
-                                unitsPerBox: item.unitsPerBox, unitsPerStrip: item.unitsPerStrip
+                              itemId: item.itemId, name: item.name, brand: "", unitPrice: item.unitPrice,
+                              barcode: "", productCode: "", availableQty: item.availableQty,
+                              unitsPerBox: item.unitsPerBox, unitsPerStrip: item.unitsPerStrip,
+                              stockId: item.stockId, itemType: item.itemType
                             })}
-                            style={{ 
-                                background: "#f1f5f9", border: "none", borderRadius: 4, 
-                                padding: "2px 6px", fontSize: 11, cursor: "pointer", color: "#64748b" 
+                            style={{
+                              background: "#f1f5f9", border: "none", borderRadius: 4,
+                              padding: "2px 6px", fontSize: 11, cursor: "pointer", color: "#64748b"
                             }}
                           >Edit</button>
                         </div>
@@ -347,18 +394,30 @@ export default function BillingClient({
 
             {/* Customer Select */}
             <div>
-              <label style={{ fontSize: 12, fontWeight: 500, color: "#64748b", display: "block", marginBottom: 4 }}>Customer (optional)</label>
-              <select
-                value={customerId}
-                onChange={(e) => setCustomerId(e.target.value)}
-                className="form-input form-select"
-                style={{ fontSize: 13 }}
-              >
-                <option value="">Walk-in Customer</option>
-                {customers.map((c) => (
-                  <option key={c.id} value={c.id}>{c.name} {c.phone ? `(${c.phone})` : ""}</option>
-                ))}
-              </select>
+              <div style={{ display: "flex", alignItems: "flex-end", gap: 8 }}>
+                <div style={{ flex: 1 }}>
+                  <label style={{ fontSize: 12, fontWeight: 500, color: "#64748b", display: "block", marginBottom: 4 }}>Customer (optional)</label>
+                  <select
+                    value={customerId}
+                    onChange={(e) => setCustomerId(e.target.value)}
+                    className="form-input form-select"
+                    style={{ fontSize: 13 }}
+                  >
+                    <option value="">Walk-in Customer</option>
+                    {localCustomers.map((c) => (
+                      <option key={c.id} value={c.id}>{c.name} {c.phone ? `(${c.phone})` : ""}</option>
+                    ))}
+                  </select>
+                </div>
+                <button
+                  onClick={() => setShowCustomerModal(true)}
+                  style={{
+                    padding: "8px 10px", height: 38, borderRadius: 8, border: "1px solid #e2e8f0",
+                    background: "white", cursor: "pointer", fontSize: 18, color: "var(--primary)"
+                  }}
+                  title="Add New Customer"
+                >+</button>
+              </div>
             </div>
 
             {/* Totals */}
@@ -409,7 +468,7 @@ export default function BillingClient({
                 ))}
               </div>
             </div>
-            
+
             {/* Due Date (only for Credit) */}
             {paymentMethod === "CREDIT" && (
               <div style={{ marginTop: 8 }}>
@@ -459,59 +518,113 @@ export default function BillingClient({
           <div className="modal" style={{ maxWidth: 500, width: "90%" }} onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h2 style={{ fontSize: 18, fontWeight: 700 }}>{pendingItem.name}</h2>
-              <button 
-                  className="btn btn-sm btn-outline btn-icon" 
-                  onClick={() => setShowQtyModal(false)}
+              <button
+                className="btn btn-sm btn-outline btn-icon"
+                onClick={() => setShowQtyModal(false)}
               >✕</button>
             </div>
             <div className="modal-body" style={{ padding: 20 }}>
               <div style={{ marginBottom: 16, fontSize: 13, color: "#64748b" }}>
-                Available in Stock: <strong style={{ color: "var(--primary)" }}>{formatQuantity(pendingItem.availableQty, pendingItem.unitsPerBox, pendingItem.unitsPerStrip)}</strong>
+                Available in Stock: <strong style={{ color: "var(--primary)" }}>{formatQuantity(pendingItem.availableQty, pendingItem.unitsPerBox, pendingItem.unitsPerStrip, pendingItem.itemType)}</strong>
               </div>
-              
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 16 }}>
+
+              {pendingItem.itemType !== "TABLET" ? (
                 <div className="form-group">
-                  <label className="form-label">Boxes</label>
-                  <input 
-                    className="form-input" 
-                    type="number" 
-                    value={modalQty.boxes}
-                    onChange={(e) => setModalQty({ ...modalQty, boxes: parseInt(e.target.value) || 0 })}
-                    min={0}
-                  />
-                </div>
-                <div className="form-group">
-                  <label className="form-label">Strips</label>
-                  <input 
-                    className="form-input" 
-                    type="number" 
-                    value={modalQty.strips}
-                    onChange={(e) => setModalQty({ ...modalQty, strips: parseInt(e.target.value) || 0 })}
-                    min={0}
-                  />
-                </div>
-                <div className="form-group">
-                  <label className="form-label">Tablets</label>
-                  <input 
-                    className="form-input" 
-                    type="number" 
+                  <label className="form-label">
+                    Quantity ({pendingItem.itemType === "SYRUP" ? "Bottles" : pendingItem.itemType === "INJECTION" ? "Vials" : pendingItem.itemType === "OINTMENT" ? "Tubes" : "Units"})
+                  </label>
+                  <input
+                    className="form-input"
+                    type="number"
                     value={modalQty.tablets}
                     onChange={(e) => setModalQty({ ...modalQty, tablets: parseInt(e.target.value) || 0 })}
                     min={0}
+                    autoFocus
                   />
                 </div>
-              </div>
+              ) : (
+                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 16 }}>
+                  <div className="form-group">
+                    <label className="form-label">Boxes</label>
+                    <input
+                      className="form-input"
+                      type="number"
+                      value={modalQty.boxes}
+                      onChange={(e) => setModalQty({ ...modalQty, boxes: parseInt(e.target.value) || 0 })}
+                      min={0}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Strips</label>
+                    <input
+                      className="form-input"
+                      type="number"
+                      value={modalQty.strips}
+                      onChange={(e) => setModalQty({ ...modalQty, strips: parseInt(e.target.value) || 0 })}
+                      min={0}
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Tablets</label>
+                    <input
+                      className="form-input"
+                      type="number"
+                      value={modalQty.tablets}
+                      onChange={(e) => setModalQty({ ...modalQty, tablets: parseInt(e.target.value) || 0 })}
+                      min={0}
+                    />
+                  </div>
+                </div>
+              )}
 
               <div style={{ marginTop: 20, padding: 12, background: "#f8fafc", borderRadius: 8, fontSize: 14, fontWeight: 600, display: "flex", justifyContent: "space-between" }}>
-                  <span>Total Tablets:</span>
-                  <span style={{ color: "var(--primary)" }}>
-                      {(modalQty.boxes * pendingItem.unitsPerBox) + (modalQty.strips * pendingItem.unitsPerStrip) + modalQty.tablets} units
-                  </span>
+                <span>Total Tablets:</span>
+                <span style={{ color: "var(--primary)" }}>
+                  {(modalQty.boxes * pendingItem.unitsPerBox) + (modalQty.strips * pendingItem.unitsPerStrip) + modalQty.tablets} units
+                </span>
               </div>
             </div>
             <div className="modal-footer" style={{ padding: "16px 20px" }}>
               <button className="btn btn-outline" onClick={() => setShowQtyModal(false)}>Cancel</button>
               <button className="btn btn-primary" onClick={confirmModalAdd}>Add to Bill</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showCustomerModal && (
+        <div className="modal-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) setShowCustomerModal(false); }}>
+          <div className="modal" style={{ maxWidth: 400 }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h2 style={{ fontSize: 18, fontWeight: 700 }}>Quick Add Customer</h2>
+              <button className="btn btn-sm btn-outline btn-icon" onClick={() => setShowCustomerModal(false)}>✕</button>
+            </div>
+            <div className="modal-body" style={{ padding: 20 }}>
+              <div className="form-group">
+                <label className="form-label">Full Name *</label>
+                <input
+                  className="form-input"
+                  value={customerName}
+                  onChange={(e) => setCustomerName(e.target.value)}
+                  placeholder="e.g. John Doe"
+                  autoFocus
+                />
+              </div>
+              <div className="form-group" style={{ marginTop: 16 }}>
+                <label className="form-label">Phone Number</label>
+                <input
+                  className="form-input"
+                  value={customerPhone}
+                  onChange={(e) => setCustomerPhone(e.target.value)}
+                  placeholder="077..."
+                />
+              </div>
+            </div>
+            <div className="modal-footer" style={{ padding: "16px 20px" }}>
+              <button className="btn btn-outline" onClick={() => setShowCustomerModal(false)}>Cancel</button>
+              <button className="btn btn-primary" onClick={handleQuickAddCustomer} disabled={!customerName.trim() || loading}>
+                {loading ? "Adding..." : "Add Customer"}
+              </button>
             </div>
           </div>
         </div>

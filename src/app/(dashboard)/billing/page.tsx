@@ -34,6 +34,8 @@ export default async function BillingPage() {
       availableQty: stock.quantity, // Specific batch quantity
       unitsPerBox: item.unitsPerBox,
       unitsPerStrip: item.unitsPerStrip,
+      stockId: stock.id,
+      itemType: item.itemType || "TABLET",
     }))
   );
 

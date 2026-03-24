@@ -7,7 +7,7 @@ type Category = { id: string; name: string };
 type Item = {
   id: string; name: string; brand: string | null; dosage: string | null;
   description: string | null; purchasePrice: number; unitPrice: number;
-  unitsPerBox: number; unitsPerStrip: number; minStock: number; categoryId: string;
+  unitsPerBox: number; unitsPerStrip: number; itemType: string | null; minStock: number; categoryId: string;
   category: Category;
 };
 
@@ -24,6 +24,7 @@ export default function ItemsClient({
   const [editItem, setEditItem] = useState<Item | null>(null);
   const [error, setError] = useState("");
   const [page, setPage] = useState(1);
+  const [selectedType, setSelectedType] = useState("TABLET");
   const [isPending, startTransition] = useTransition();
   const rowsPerPage = 5;
 
@@ -63,7 +64,7 @@ export default function ItemsClient({
     <div>
       <div className="page-header">
         <h1 className="page-title">Items</h1>
-        <button className="btn btn-primary" onClick={() => { setEditItem(null); setError(""); setShowModal(true); }}>
+        <button className="btn btn-primary" onClick={() => { setEditItem(null); setSelectedType("TABLET"); setError(""); setShowModal(true); }}>
           <span>+</span> Add Item
         </button>
       </div>
@@ -116,7 +117,7 @@ export default function ItemsClient({
                     <td>{item.minStock}</td>
                     <td style={{ textAlign: "right" }}>
                       <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
-                        <button className="btn btn-sm btn-outline btn-icon" onClick={() => { setEditItem(item); setError(""); setShowModal(true); }}>✏️</button>
+                        <button className="btn btn-sm btn-outline btn-icon" onClick={() => { setEditItem(item); setSelectedType(item.itemType || "TABLET"); setError(""); setShowModal(true); }}>✏️</button>
                         <button className="btn btn-sm btn-danger btn-icon" onClick={() => handleDelete(item.id)}>🗑️</button>
                       </div>
                     </td>
@@ -143,15 +144,15 @@ export default function ItemsClient({
 
       {/* Modal */}
       {showModal && (
-        <div 
-          className="modal-overlay" 
+        <div
+          className="modal-overlay"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) setShowModal(false);
           }}
         >
-          <div 
-            className="modal" 
-            style={{ maxWidth: 650, width: "90%" }} 
+          <div
+            className="modal"
+            style={{ maxWidth: 650, width: "90%" }}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="modal-header">
@@ -183,6 +184,22 @@ export default function ItemsClient({
                       ))}
                     </select>
                   </div>
+                       <div className="form-group">
+                    <label className="form-label">Item Type *</label>
+                    <select 
+                      className="form-input form-select" 
+                      name="itemType" 
+                      value={selectedType}
+                      onChange={(e) => setSelectedType(e.target.value)}
+                      required
+                    >
+                      <option value="TABLET">Tablet / Capsule</option>
+                      <option value="SYRUP">Syrup / Suspension</option>
+                      <option value="INJECTION">Injection / Vial</option>
+                      <option value="OINTMENT">Ointment / Cream</option>
+                      <option value="UNIT">Other (Single Unit)</option>
+                    </select>
+                  </div>
                   <div className="form-group">
                     <label className="form-label">Purchase Price (Rs.)</label>
                     <input className="form-input" type="number" step="0.01" name="purchasePrice" defaultValue={editItem?.purchasePrice || ""} />
@@ -191,14 +208,25 @@ export default function ItemsClient({
                     <label className="form-label">Unit Price (Rs.)</label>
                     <input className="form-input" type="number" step="0.01" name="unitPrice" defaultValue={editItem?.unitPrice || ""} />
                   </div>
-                  <div className="form-group">
-                    <label className="form-label">Units per Box</label>
-                    <input className="form-input" type="number" name="unitsPerBox" defaultValue={editItem?.unitsPerBox || 1} />
-                  </div>
-                  <div className="form-group">
-                    <label className="form-label">Units per Strip</label>
-                    <input className="form-input" type="number" name="unitsPerStrip" defaultValue={editItem?.unitsPerStrip || 1} />
-                  </div>
+             
+                  {selectedType === "TABLET" && (
+                    <>
+                      <div className="form-group">
+                        <label className="form-label">Units per Box</label>
+                        <input className="form-input" type="number" name="unitsPerBox" defaultValue={editItem?.unitsPerBox || 1} />
+                      </div>
+                      <div className="form-group">
+                        <label className="form-label">Units per Strip</label>
+                        <input className="form-input" type="number" name="unitsPerStrip" defaultValue={editItem?.unitsPerStrip || 1} />
+                      </div>
+                    </>
+                  )}
+                  {selectedType !== "TABLET" && (
+                    <>
+                      <input type="hidden" name="unitsPerBox" value="1" />
+                      <input type="hidden" name="unitsPerStrip" value="1" />
+                    </>
+                  )}
                   <div className="form-group">
                     <label className="form-label">Min Stock</label>
                     <input className="form-input" type="number" name="minStock" defaultValue={editItem?.minStock || 10} />
